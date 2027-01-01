@@ -26,31 +26,9 @@ Homepage = "https://github.com/aleksmir-dev/assistent"
 Repository = "https://github.com/aleksmir-dev/assistent"
 
 [tool.hatch.build.targets.wheel]
-packages = [
-    "assistent",
-    "aai_core",
-    "billing_core",
-    "app/core/admin",
-    "app/core/agents",
-    "app/core/analytics",
-    "app/core/assistent",
-    "app/core/autodev",
-    "app/core/billing_count",
-    "app/core/billing_reg",
-    "app/core/crm",
-    "app/core/help",
-    "app/core/impersonate",
-    "app/core/integrations",
-    "app/core/legal",
-    "app/core/mail",
-    "app/core/marketing",
-    "app/core/max",
-    "app/core/nalog_fns",
-    "app/core/neurocad_billing",
-    "app/core/partner_login",
-    "app/core/partners",
-    "app/core/payment_youkassa",
-    "app/core/satellites",
-    "app/core/support",
-    "app/core/writer",
-]
+packages = ["assistent", "aai_core", "billing_core"]
+
+[tool.hatch.build.targets.wheel.force-include]
+# namespace-пакеты модулей без __init__.py: кладём дерево app/ как есть,
+# чтобы после установки работали импорты app.core.<module>
+"app" = "app"
