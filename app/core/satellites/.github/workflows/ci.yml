@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate module
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, sys
+          root = pathlib.Path('.')
+          problems = []
+          pkg = root / 'package.json'
+          if not pkg.is_file():
+              problems.append('нет package.json')
+          else:
+              d = json.loads(pkg.read_text(encoding='utf-8'))
+              if not d.get('version'):
+                  problems.append('package.json: нет version')
+          mp = root / 'module.py'
+          if not mp.is_file():
+              problems.append('нет module.py')
+          else:
+              src = mp.read_text(encoding='utf-8')
+              m = re.search(r'^VERSION\s*=\s*"([^"]+)"', src, re.M)
+              if m and pkg.is_file() and json.loads(pkg.read_text(encoding='utf-8')).get('version') != m.group(1):
+                  problems.append('VERSION в module.py != version в package.json')
+              sm = re.search(r'^SETTINGS\s*=\s*\[(.*?)^\]', src, re.M | re.S)
+              if sm:
+                  keys = re.findall(r'"key"\s*:\s*"([^"]+)"', sm.group(1))
+                  if len(keys) != len(set(keys)):
+                      problems.append('SETTINGS: ключи повторяются')
+          if problems:
+              print('\n'.join(problems)); sys.exit(1)
+          print('module ok')
+          PY
+      - name: Python syntax
+        run: python -m py_compile module.py $(find . -maxdepth 1 -name '*.py' ! -name 'module.py')

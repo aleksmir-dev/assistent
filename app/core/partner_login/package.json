@@ -1,0 +1,6 @@
+{
+  "name": "@neurocad-dev/module-partner-login",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Модуль neurocad-dev: вход через партнёров (Яндекс, VK ID, Сбер ID, Mail.ru, MAX)"
+}

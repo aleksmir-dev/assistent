@@ -4,22 +4,53 @@ build-backend = "hatchling.build"
 
 [project]
 name = "assistent"
-version = "0.1.0"
-description = "assistent — бесплатная библиотека ИИ-ассистента (MIT). Первый релиз: пустой каркас."
+version = "0.2.0"
+description = "assistent — бесплатная библиотека ИИ-ассистента (MIT): модули платформы assistent-ai.ru для neurocad-dev."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [{ name = "aleksmir-dev" }]
-keywords = ["ai", "assistant", "chat", "llm"]
+keywords = ["ai", "assistant", "chat", "llm", "neurocad"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Operating System :: OS Independent",
     "Intended Audience :: Developers",
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
 ]
+dependencies = ["neurocad-dev>=0.10.46"]
 
 [project.urls]
 Homepage = "https://github.com/aleksmir-dev/assistent"
 Repository = "https://github.com/aleksmir-dev/assistent"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "assistent",
+    "aai_core",
+    "billing_core",
+    "app/core/admin",
+    "app/core/agents",
+    "app/core/analytics",
+    "app/core/assistent",
+    "app/core/autodev",
+    "app/core/billing_count",
+    "app/core/billing_reg",
+    "app/core/crm",
+    "app/core/help",
+    "app/core/impersonate",
+    "app/core/integrations",
+    "app/core/legal",
+    "app/core/mail",
+    "app/core/marketing",
+    "app/core/max",
+    "app/core/nalog_fns",
+    "app/core/neurocad_billing",
+    "app/core/partner_login",
+    "app/core/partners",
+    "app/core/payment_youkassa",
+    "app/core/satellites",
+    "app/core/support",
+    "app/core/writer",
+]
