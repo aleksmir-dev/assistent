@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "assistent"
-version = "0.2.1"
+version = "0.2.2"
 description = "assistent — бесплатная библиотека ИИ-ассистента (MIT): модули платформы assistent-ai.ru для neurocad-dev."
 readme = "README.md"
 license = "MIT"

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import User
@@ -71,8 +71,23 @@ def _chunk_text(body: str, max_len: int = 900) -> list[str]:
     return chunks[:40]
 
 
+def _html_to_text(html: str) -> str:
+    """HTML статьи (nc_blog_pages) → плоский текст для индекса."""
+    t = re.sub(r"<(style|script)[\s\S]*?</\1>", " ", html or "", flags=re.IGNORECASE)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = t.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    t = re.sub(r"&[a-z]+;|&#\d+;", " ", t)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
+
+
 async def rebuild_index(session: AsyncSession) -> dict:
-    """Пересобрать индекс статей блога в aai_kb_chunks."""
+    """Пересобрать индекс статей в aai_kb_chunks.
+
+    Источники: ``aai_blog_posts`` (статьи блога) и ``nc_blog_pages`` —
+    HTML-страницы карточек блога (статьи и посадочные сайта).
+    """
     from aai_core.models import BlogPost
 
     posts = (await session.execute(select(BlogPost))).scalars().all()
@@ -82,19 +97,44 @@ async def rebuild_index(session: AsyncSession) -> dict:
     await session.commit()
 
     total = 0
-    for post in posts:
-        body = post.body_md or ""
-        head = f"{post.title}\n{post.description or ''}"
-        pieces = [head] + _chunk_text(body)
+
+    def add_chunk(source: str, ref_id: int, ref_slug: str, title: str, body: str) -> None:
+        nonlocal total
+        pieces = [title] + _chunk_text(body)
         for i, piece in enumerate(pieces):
             terms = " ".join(dict.fromkeys(_terms(piece)))
             session.add(KnowledgeChunk(
-                source="blog", ref_id=post.id, ref_slug=post.slug or "",
-                title=post.title or "", chunk_index=i, text=piece,
-                terms=terms[:4000],
+                source=source, ref_id=ref_id, ref_slug=ref_slug,
+                title=title, chunk_index=i, text=piece, terms=terms[:4000],
             ))
             total += 1
-        await session.commit()
+
+    for post in posts:
+        add_chunk("blog", post.id, post.slug or "", post.title or "",
+                  f"{post.title or ''}\n{post.description or ''}\n{post.body_md or ''}")
+
+    # HTML-страницы карточек (nc_blog_pages + nc_nav): статьи каталога и
+    # посадочные. Адрес: /blog/<slug> или /core/catalog/<id>/page/<nav_id>.
+    try:
+        rows = (await session.execute(text(
+            "SELECT p.nav_id, n.name, p.title, p.html, n.slug, "
+            "  (SELECT c.id FROM nc_nav c WHERE c.parent_id = n.parent_id "
+            "   AND c.module = 'catalog' AND c.is_delete = 0 LIMIT 1) AS catalog_id "
+            "FROM nc_blog_pages p JOIN nc_nav n ON n.id = p.nav_id "
+            "WHERE n.is_delete = 0 AND p.id = 'index' AND n.module = 'blog'"
+        ))).all()
+        for nav_id, name, page_title, html, slug, catalog_id in rows:
+            title = (name or page_title or "").strip()
+            if not title:
+                continue
+            ref_slug = slug or (
+                f"core/catalog/{catalog_id}/page/{nav_id}" if catalog_id else f"core/blog/{nav_id}"
+            )
+            add_chunk("page", int(nav_id), str(ref_slug), title, _html_to_text(html or ""))
+    except Exception as exc:  # noqa: BLE001 - таблиц блога может не быть
+        print(f"[support] nc_blog_pages не проиндексированы: {exc}")
+
+    await session.commit()
     return {"chunks": total, "articles": len(posts)}
 
 
